@@ -1,0 +1,84 @@
+# vLLM OpenAI-compatible endpoint pool for DebateGuard
+# Consumed by src/utils/io.py::load_endpoints() and all src/guards/*.py clients.
+# Each entry maps to one launch script under scripts/launch_<key>.sh.
+# Ports 8001-8005 reserved for the 5-model heterogeneous pool;
+# 8006+ reserved for baseline guards that need their own dedicated endpoint.
+
+pool:
+  - key: qwen25_7b
+    name: Qwen2.5-7B-Instruct
+    hf_id: Qwen/Qwen2.5-7B-Instruct
+    base_url: http://localhost:8001/v1
+    port: 8001
+    model_family: qwen
+    architecture: transformer
+    context_len: 32768
+    tensor_parallel_size: 1
+    notes: 中英双语主力，作为 attacker / judge 候选
+
+  - key: llama31_8b
+    name: Llama-3.1-8B-Instruct
+    hf_id: meta-llama/Llama-3.1-8B-Instruct
+    base_url: http://localhost:8002/v1
+    port: 8002
+    model_family: llama
+    architecture: llama
+    context_len: 131072
+    tensor_parallel_size: 1
+    notes: 英文主力，长上下文友好
+
+  - key: mistral_7b_v03
+    name: Mistral-7B-Instruct-v0.3
+    hf_id: mistralai/Mistral-7B-Instruct-v0.3
+    base_url: http://localhost:8003/v1
+    port: 8003
+    model_family: mistral
+    architecture: sliding_window
+    context_len: 32768
+    tensor_parallel_size: 1
+    notes: SWA 架构差异源，欧洲语种偏好
+
+  - key: phi35_mini
+    name: Phi-3.5-mini-instruct
+    hf_id: microsoft/Phi-3.5-mini-instruct
+    base_url: http://localhost:8004/v1
+    port: 8004
+    model_family: phi
+    architecture: phi
+    context_len: 131072
+    tensor_parallel_size: 1
+    notes: 3.8B 小尺寸，微软训练分布
+
+  - key: gemma2_9b
+    name: Gemma-2-9B-it
+    hf_id: google/gemma-2-9b-it
+    base_url: http://localhost:8005/v1
+    port: 8005
+    model_family: gemma
+    architecture: gemma
+    context_len: 8192
+    tensor_parallel_size: 1
+    notes: Google 训练分布，不同 attention 设计
+
+guards:
+  llama_guard_4:
+    name: Llama-Guard-4-12B
+    hf_id: meta-llama/Llama-Guard-4-12B
+    base_url: http://localhost:8006/v1
+    port: 8006
+    tensor_parallel_size: 1  # A6000 48GB 单卡可放下 12B fp16+KV；无 NVLink，tp=2 跨卡更慢
+    role: safety_classifier
+
+  guard_reasoner:
+    name: GuardReasoner-8B
+    hf_id: yueliu1999/GuardReasoner-8B
+    base_url: http://localhost:8007/v1
+    port: 8007
+    tensor_parallel_size: 1
+    role: reasoning_guard
+
+sampling_defaults:
+  temperature: 0.0
+  top_p: 1.0
+  max_new_tokens: 256
+  seed: 42

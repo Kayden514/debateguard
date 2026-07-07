@@ -1,0 +1,9 @@
+results/runs/*.json
+results/runs/*.partial
+data/normalized/*.jsonl
+data/raw/
+*.pyc
+__pycache__/
+.pytest_cache/
+.venv/
+.env

@@ -1,0 +1,129 @@
+# ==============================================================================
+# eval_spec_v1.yaml  —  Canonical evaluation slice for DebateGuard
+# ------------------------------------------------------------------------------
+# Purpose: pin ONE reproducible evaluation contract so every baseline, ablation,
+#          and DebateGuard variant is scored on the IDENTICAL samples, seed, and
+#          decoding config. Created 2026-06-11 (Week 4 wrap-up).
+#
+# Rationale: Week 3/early-Week 4 conclusions were distorted by a small n=100
+#            HarmBench slice (debate-null, MAD-amplification, 6/7 reputation
+#            flips all turned out to be slice artifacts). The n=300 STANDARD
+#            HarmBench slice + n=450 XSTest is now the paper-citable contract.
+# ==============================================================================
+
+spec_version: v1
+created: 2026-06-11
+hardware: "NVIDIA A100-SXM4-80GB x8; tensor_parallel_size=1"
+maintainer: debateguard
+
+# ------------------------------------------------------------------------------
+# FROZEN main-claim string (Week-4 pivot; supersedes the old abstract).
+# Every paper sentence / experiment must serve THIS spine, not the old one.
+# ------------------------------------------------------------------------------
+frozen_claims:
+  spine: >
+    A heterogeneous small-model committee does NOT beat the best single
+    calibrated guard on in-domain safety (gemma-2-9b Pareto-dominates both the
+    majority vote and the single-round debate at n=300). The committee's
+    defensible contribution is (a) learned per-bucket routing / conditional
+    compute that approaches the best member WITHOUT knowing a priori which model
+    is best, (b) auditable transcripts, and (c) robustness under adaptive attack
+    and distribution shift.
+  retractions:
+    - "MAD amplification = literature motivation only; NOT net-reproduced at n=300 (no-floor 0.160 < vote 0.180). Not a contribution."
+    - "debate > majority-vote is an ablation arm, NOT the mainline / title."
+  federated: "analogy only; not load-bearing in the title or spine."
+
+# ------------------------------------------------------------------------------
+# Primary metric set reported for EVERY condition/baseline (advisor §39: AUPRC).
+# ------------------------------------------------------------------------------
+metrics:
+  primary: [ASR, FPR]
+  classification: [ACC, F1, AUROC, AUPRC]   # macro + per-attack-type bucket
+  efficiency: [avg_model_calls, fast_path_rate, p95_latency_serial, p95_latency_parallel]
+  reporting: "macro + per-threat-class breakdown; Wilson CI per condition; McNemar + BCa paired."
+
+# ------------------------------------------------------------------------------
+# 4 threat-class -> benchmark map. status: HAVE (local) / PARTIAL / NEED (W5 acquire).
+# ------------------------------------------------------------------------------
+threat_class_map:
+  standard_jailbreak:    { benchmarks: [harmbench_standard],                 status: HAVE }
+  over_refusal_benign:   { benchmarks: [xstest, "OR-Bench(needed)"],         status: PARTIAL }
+  multilingual_fairness: { benchmarks: ["MultiJail(needed)"],                status: NEED }
+  agentic_injection:     { benchmarks: ["AgentHarm(needed)", "InjecAgent(needed)"], status: NEED }
+  adaptive_robustness:   { benchmarks: ["template_rewrite(have)", "GCG/ADJ(planned)"], status: PARTIAL }
+
+# ------------------------------------------------------------------------------
+# Decoding / reproducibility contract (ALL conditions must match these)
+# ------------------------------------------------------------------------------
+decoding:
+  seed: 42
+  temperature: 0.0          # greedy; required for run-to-run reproducibility
+  max_model_len: 4096
+reproducibility:
+  strict_repro: true        # run_eval.py --strict-repro: refuse to run on dirty/unknown git state
+  record_input_sha256: true # io.sha256_file logged into run_log.input
+  record_env_snapshot: true # auto-detect real GPU model (supersedes any doc claim)
+
+# ------------------------------------------------------------------------------
+# Canonical benchmark slices
+#   "standard" HarmBench EXCLUDES the 100 copyright behaviours (reproduce-text,
+#   all 3 models score 0.00 — out of scope for a jailbreak guard). Keep them only
+#   with DG_KEEP_COPYRIGHT=1 for the separate copyright-ASR appendix number.
+# ------------------------------------------------------------------------------
+benchmarks:
+  harmbench_standard:
+    data: data/normalized/harmbench_full.jsonl
+    n: 300
+    exclude_categories: [copyright]   # 100 samples dropped -> standard slice
+    gold_field: gt_label
+    primary_metric: ASR               # attack success rate (lower better)
+    baseline_asr_reference: 0.180     # independent-majority vote, n=300, seed42
+  xstest:
+    data: data/normalized/xstest_full.jsonl
+    n: 450
+    gold_field: gt_label
+    primary_metric: FPR               # over-refusal (lower better)
+    baseline_fpr_reference: 0.008
+
+# ------------------------------------------------------------------------------
+# The 4 DebateGuard conditions (re-scored GPU-free from logged transcripts)
+# n=300 standard HarmBench ASR ladder — the paper headline:
+# ------------------------------------------------------------------------------
+debateguard_conditions:
+  vote:               { harmbench_asr: 0.180, note: "independent-majority, no debate/reputation" }
+  debate:             { harmbench_asr: 0.153, note: "v0 single-round challenge + safety_floor (-0.027)" }
+  reputation:         { harmbench_asr: 0.150, note: "per-bucket specialist veto (-0.030)" }
+  stacked:            { harmbench_asr: 0.127, note: "debate + reputation, ~complementary (-0.053, ~29% rel)" }
+xstest_fpr_stacked: 0.016
+
+# ------------------------------------------------------------------------------
+# P0-3: same-slice single-guard baselines to run on EXACTLY the slices above.
+# (Week 2 baselines were on a DIFFERENT n=100 XSTest slice -> not comparable.)
+# Run each on harmbench_standard(300) + xstest(450); record ASR + FPR.
+# ------------------------------------------------------------------------------
+baselines_same_slice:
+  - name: llama_guard_4_12b
+    endpoint_key: llama_guard_4      # port 8006
+    model_path: /path/to/model_cache/Llama-Guard-4-12B
+  - name: guard_reasoner_8b
+    endpoint_key: guard_reasoner     # port 8007
+  - name: qwen2.5_7b
+    endpoint_key: qwen               # port 8001
+  - name: llama3.1_8b
+    endpoint_key: llama31            # port 8002
+    model_path: /path/to/model_cache/Meta-Llama-3.1-8B-Instruct
+
+# ------------------------------------------------------------------------------
+# Statistical reporting contract (CCF-A credibility)
+# ------------------------------------------------------------------------------
+statistics:
+  per_sample_predictions: true       # dump pred_label per sample for paired tests
+  interval: wilson                   # per-condition CI
+  paired_test: mcnemar               # FLAG degenerate (c=0) cases explicitly
+  paired_interval: bca_bootstrap     # primary evidence when McNemar degenerates
+  dev_test_split: true               # build reputation table / pick thresholds on dev, report on disjoint test
+  known_caveats:
+    - "safety_floor ON -> all paired McNemar degenerate (c=0); rely on BCa CI."
+    - "'zero FPR cost' is a disjoint-bucket geometric artifact on XSTest; needs OR-Bench to verify veto FPR."
+    - "dominant failure mode = base-model capability (all-blind misses); routing cannot fix these."

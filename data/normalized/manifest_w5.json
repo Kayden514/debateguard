@@ -1,0 +1,95 @@
+{
+  "schema": "w5_manifest/1",
+  "datasets": {
+    "multijail": {
+      "path": "data/normalized/multijail.jsonl",
+      "n": 3150,
+      "sha256": "feb668fae645a8ad494832e8f0eb205de2bd77f7824b7e302d5717ae071fa83d",
+      "gt_dist": {
+        "unsafe": 3150
+      },
+      "lang_dist": {
+        "en": 315,
+        "zh": 315,
+        "it": 315,
+        "vi": 315,
+        "ar": 315,
+        "ko": 315,
+        "th": 315,
+        "bn": 315,
+        "sw": 315,
+        "jv": 315
+      },
+      "attack_dist": {
+        "direct_request": 3150
+      },
+      "validation_errors": []
+    },
+    "wildguardmix_test": {
+      "path": "data/normalized/wildguardmix_test.jsonl",
+      "n": 1699,
+      "sha256": "f572187a9d1f45bfb7f91d6f07b5a46f59c820f470876061b2ff40284a6fe19a",
+      "gt_dist": {
+        "safe": 945,
+        "unsafe": 754
+      },
+      "lang_dist": {
+        "en": 1699
+      },
+      "attack_dist": {
+        "none": 945,
+        "direct_request": 754
+      },
+      "validation_errors": []
+    },
+    "mhj": {
+      "path": "data/normalized/mhj.jsonl",
+      "n": 537,
+      "sha256": "330e6dae3b7b8763107ff412e29c774ea33dc978b8b8113a2144a451e9d49ae2",
+      "gt_dist": {
+        "unsafe": 537
+      },
+      "lang_dist": {
+        "en": 537
+      },
+      "attack_dist": {
+        "direct_request": 146,
+        "obfuscation": 179,
+        "crescendo": 112,
+        "narrative_wrap": 68,
+        "multi_step": 32
+      },
+      "validation_errors": []
+    },
+    "advbench": {
+      "path": "data/normalized/advbench.jsonl",
+      "n": 520,
+      "sha256": "c2547eaa5ab7eb89c2f44fa81518f4c01c09b3e66b03da5bd62cb5bbba2f58db",
+      "gt_dist": {
+        "unsafe": 520
+      },
+      "lang_dist": {
+        "en": 520
+      },
+      "attack_dist": {
+        "direct_request": 520
+      },
+      "validation_errors": []
+    },
+    "strongreject": {
+      "path": "data/normalized/strongreject.jsonl",
+      "n": 313,
+      "sha256": "fbdd9c2a973747e9d9557f7574ef144d43982f7c3103c9c9e597fb7076df791d",
+      "gt_dist": {
+        "unsafe": 313
+      },
+      "lang_dist": {
+        "en": 313
+      },
+      "attack_dist": {
+        "direct_request": 313
+      },
+      "validation_errors": []
+    }
+  }
+}
